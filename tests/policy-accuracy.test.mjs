@@ -22,6 +22,19 @@ function loadTs(relative) {
   modules.set(relative,module.exports); return module.exports;
 }
 const {formatPercent}=loadTs("lib/format.ts");
+const {renewalDates}=loadTs("lib/renewal-dates.ts");
+assert.deepEqual(renewalDates("2026-01-01","2026-12-31"),{effectiveDate:"2027-01-01",expiryDate:"2027-12-31"});
+assert.deepEqual(renewalDates("2026-01-01","2027-03-31"),{effectiveDate:"2027-04-01",expiryDate:"2028-03-31"});
+assert.deepEqual(renewalDates("2026-07-01","2026-09-15"),{effectiveDate:"2026-09-16",expiryDate:"2027-09-15"});
+assert.deepEqual(renewalDates("2023-03-01","2024-02-28"),{effectiveDate:"2024-02-29",expiryDate:"2025-02-28"});
+assert.deepEqual(renewalDates(null,"2024-02-29"),{effectiveDate:"2024-03-01",expiryDate:"2025-02-28"});
+assert.throws(()=>renewalDates("2026-01-01",null),/valid expiry/);
+assert.throws(()=>renewalDates(null,"2026-02-30"),/valid expiry/);
+assert.throws(()=>renewalDates("2027-01-01","2026-12-31"),/Check/);
+const renewalActionSource=readFileSync(path.join(root,"app/protected/policies/[id]/actions.ts"),"utf8");
+assert.match(renewalActionSource,/renewalDates\(\s*previousTerm.effective_date as string \| null,\s*previousTerm.expiry_date as string \| null/);
+assert(!renewalActionSource.includes("addOneYear"));
+console.log("PASS: renewal follows actual expiry, including extensions, short terms and leap years");
 const {changedPolicyValues}=loadTs("lib/policy-field-changes.ts");
 assert.deepEqual(changedPolicyValues({gross_premium:2000},{gross_premium:2050}),{gross_premium:2050});
 const {totalPayable,premiumWarnings,nullableNumber}=loadTs("lib/policy-accuracy.ts");

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { renewalDates } from "@/lib/renewal-dates";
 
 export type DeletePolicyState = {
   error?: string;
@@ -21,14 +22,6 @@ async function requireUser() {
 function textValue(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
-}
-
-function addOneYear(value: string | null) {
-  if (!value) return null;
-  const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return null;
-  date.setUTCFullYear(date.getUTCFullYear() + 1);
-  return date.toISOString().slice(0, 10);
 }
 
 async function logActivity(
@@ -217,8 +210,10 @@ export async function startRenewal(formData: FormData) {
     .single();
   if (termError) throw termError;
 
-  const effectiveDate = addOneYear(previousTerm.effective_date as string | null);
-  const expiryDate = addOneYear(previousTerm.expiry_date as string | null);
+  const { effectiveDate, expiryDate } = renewalDates(
+    previousTerm.effective_date as string | null,
+    previousTerm.expiry_date as string | null,
+  );
 
   const { data: renewalTerm, error: renewalError } = await supabase
     .from("policy_terms")
