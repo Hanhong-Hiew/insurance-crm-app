@@ -55,8 +55,9 @@ export function ClientDetailForm({
       <input name="client_id" type="hidden" value={client.id} />
       <Field label="Client Name">
         <input
-          className={fieldClass}
-          defaultValue={client.client_name ?? ""}
+          className={fieldClass + " uppercase"}
+          autoCapitalize="characters"
+          defaultValue={client.client_name?.toUpperCase() ?? ""}
           name="client_name"
           required
         />

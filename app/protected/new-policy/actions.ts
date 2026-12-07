@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import { normalizeClientName } from "@/lib/client-names";
 import { checkPolicyAccuracy, readPolicyAccuracy, resolvedTotal } from "@/lib/policy-accuracy-server";
 
 export type SavePolicyState = {
@@ -148,7 +149,7 @@ export async function savePolicy(
 
   try {
     const warnings: string[] = [];
-    const clientName = textValue(formData, "client_name");
+    const clientName = normalizeClientName(textValue(formData, "client_name"));
     const selectedClientId = optionalText(formData, "selected_client_id");
     const businessRegistrationNo = optionalText(formData, "business_registration_no");
     const clientType = cleanClientType(textValue(formData, "client_type"));

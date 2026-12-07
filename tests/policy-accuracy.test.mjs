@@ -6,6 +6,7 @@ import path from "node:path";
 import vm from "node:vm";
 import {runCommissionAdjustmentTests} from "./commission-adjustments.test.mjs";
 import {runEndorsementExtensionTests} from "./endorsement-extensions.test.mjs";
+import {runClientNameTests} from "./client-names.test.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(import.meta.url);
@@ -23,6 +24,12 @@ function loadTs(relative) {
   modules.set(relative,module.exports); return module.exports;
 }
 const {formatPercent}=loadTs("lib/format.ts");
+const {normalizeClientName,matchesSearch}=loadTs("lib/client-names.ts");
+assert.equal(normalizeClientName("  Test   Abc Sdn Bhd  "),"TEST ABC SDN BHD");
+assert.equal(normalizeClientName("  Siew\tWoo\nBing  "),"SIEW WOO BING");
+assert(matchesSearch("TEST ABC SDN BHD","test abc"));
+assert(matchesSearch("SIEW WOO BING","siew"));
+assert(!matchesSearch("SIEW WOO BING","test abc"));
 const {renewalDates}=loadTs("lib/renewal-dates.ts");
 assert.deepEqual(renewalDates("2026-01-01","2026-12-31"),{effectiveDate:"2027-01-01",expiryDate:"2027-12-31"});
 assert.deepEqual(renewalDates("2026-01-01","2027-03-31"),{effectiveDate:"2027-04-01",expiryDate:"2028-03-31"});
@@ -192,6 +199,7 @@ assert.equal((await db.query("select * from kover_motor_transfer_candidates('DEF
 console.log("PASS: normalized plate overlap, snapshot-only plates, self-exclusion, cross policy/cover-note duplicates and transfer lookup");
 await runCommissionAdjustmentTests(db,root,id);
 await runEndorsementExtensionTests(db,root);
+await runClientNameTests(db,root);
 await db.exec("select set_config('request.jwt.claim.sub','',false)");
 await assert.rejects(save({gross_premium:3000},"update"),/logged in/);
 console.log("PASS: financial mutations reject signed-out requests");

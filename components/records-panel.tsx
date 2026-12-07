@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/client-names";
+
 import {
   ArrowDown,
   ArrowUp,
@@ -543,9 +545,7 @@ export function RecordsPanel({
         record.primary_risk_label,
         record.make_model,
       ].some((value) =>
-        String(value ?? "")
-          .toLowerCase()
-          .includes(q),
+        matchesSearch(value, q),
       );
     });
   }, [

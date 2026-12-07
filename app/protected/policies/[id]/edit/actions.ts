@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import { normalizeClientName } from "@/lib/client-names";
 import { checkPolicyAccuracy, readPolicyAccuracy, resolvedTotal } from "@/lib/policy-accuracy-server";
 import { changedPolicyValues, differentPolicyValues } from "@/lib/policy-field-changes";
 
@@ -156,7 +157,7 @@ export async function updatePolicy(
   try {
     const policyTermId = textValue(formData, "policy_term_id");
     if (!policyTermId) return { error: "Missing policy record." };
-    const clientName = textValue(formData, "client_name");
+    const clientName = normalizeClientName(textValue(formData, "client_name"));
     if (!clientName) return { error: "Client name is required." };
 
     const supabase = await createClient("policy.edit");

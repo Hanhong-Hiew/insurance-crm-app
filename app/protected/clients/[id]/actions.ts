@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import { normalizeClientName } from "@/lib/client-names";
 
 export type UpdateClientState = {
   error?: string;
@@ -42,7 +43,7 @@ export async function updateClient(
   formData: FormData,
 ): Promise<UpdateClientState> {
   const clientId = textValue(formData, "client_id");
-  const clientName = textValue(formData, "client_name");
+  const clientName = normalizeClientName(textValue(formData, "client_name"));
   const supabase = await createClient();
   const { data: userData, error: userError } = await supabase.auth.getClaims();
 

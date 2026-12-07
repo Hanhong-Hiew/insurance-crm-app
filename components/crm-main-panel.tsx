@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/client-names";
+
 import {
   ArrowDown,
   ArrowUp,
@@ -445,9 +447,7 @@ export function CrmMainPanel({
 
     return rows.filter((row) =>
       Object.values(row).some((value) =>
-        String(value ?? "")
-          .toLowerCase()
-          .includes(q),
+        matchesSearch(value, q),
       ),
     );
   }, [

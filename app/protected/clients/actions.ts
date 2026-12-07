@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import { normalizeClientName } from "@/lib/client-names";
 
 export type ClientActionState = {
   error?: string;
@@ -44,7 +45,7 @@ export async function createClientRecord(
   _previousState: ClientActionState,
   formData: FormData,
 ): Promise<ClientActionState> {
-  const clientName = textValue(formData, "client_name");
+  const clientName = normalizeClientName(textValue(formData, "client_name"));
   if (!clientName) return { error: "Client name is required." };
 
   const { error: authError, supabase, userId } = await requireUser();
@@ -86,7 +87,7 @@ export async function deleteClientRecord(
   formData: FormData,
 ): Promise<ClientActionState> {
   const clientId = textValue(formData, "client_id");
-  const clientName = textValue(formData, "client_name");
+  const clientName = normalizeClientName(textValue(formData, "client_name"));
   if (!clientId) return { error: "Missing client record." };
 
   const { error: authError, supabase, userId } = await requireUser();

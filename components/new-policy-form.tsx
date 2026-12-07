@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/client-names";
+
 import {
   CalendarDays,
   Car,
@@ -385,7 +387,7 @@ export function NewPolicyForm({
     const q = clientName.trim().toLowerCase();
     if (!q) return clients.slice(0, 8);
     return clients
-      .filter((client) => clientSearchText(client).includes(q))
+      .filter((client) => matchesSearch(clientSearchText(client), q))
       .slice(0, 8);
   }, [clientName, clients]);
   const selectedClientAddresses = useMemo(
@@ -446,13 +448,14 @@ export function NewPolicyForm({
           <div className="relative">
             <input
               autoComplete="off"
-              className={fieldClass}
+              className={fieldClass + " uppercase"}
+              autoCapitalize="characters"
               name="client_name"
               onBlur={() => {
                 window.setTimeout(() => setShowClientSuggestions(false), 120);
               }}
               onChange={(event) => {
-                setClientName(event.target.value);
+                setClientName(event.target.value.toUpperCase());
                 setSelectedClientId("");
                 setSelectedClientAddressId("");
                 setShowClientSuggestions(true);

@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/client-names";
+
 import { Plus, Search, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
@@ -54,9 +56,7 @@ export function ClientsTable({
     if (!q) return clients;
     return clients.filter((client) =>
       Object.values(client).some((value) =>
-        String(value ?? "")
-          .toLowerCase()
-          .includes(q),
+        matchesSearch(value, q),
       ),
     );
   }, [clients, query]);
@@ -107,7 +107,8 @@ export function ClientsTable({
           className="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/40 p-3 md:grid-cols-[1.3fr_1fr_0.8fr_1fr_1fr_1fr_auto]"
         >
           <input
-            className="crm-control h-9"
+            className="crm-control h-9 uppercase"
+            autoCapitalize="characters"
             name="client_name"
             placeholder="Client name"
             required

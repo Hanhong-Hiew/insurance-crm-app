@@ -1,0 +1,11 @@
+# Uppercase Client and Insured Names
+
+Run `supabase/uppercase_client_names_2026_12_07.sql` in the Supabase SQL Editor as the database owner before deploying the app. No live database changes are made by the local implementation or tests.
+
+The transaction locks clients and policy terms, backs up every original name in `kover_private.client_name_backup_20261207`, then uppercases and trims names (including repeated spaces, tabs and newlines). Existing backups are never overwritten on rerun. The private backup is not accessible to app users. Only `clients.client_name` and `policy_terms.insured_name_snapshot` are changed; timestamps, other fields, old history, commission rows and statement snapshots are preserved. Existing user triggers are temporarily paused only while those locked tables are updated, with their previous enabled modes restored. If a unique constraint encounters a name collision, the entire transaction rolls back; it does not merge or delete clients.
+
+Database triggers normalize future inserts and updates, covering imports, duplication and renewal as well as form saves. Server actions normalize before saving; client-name inputs display uppercase while typing. Search remains case-insensitive across clients, records, the dashboard and new-policy client suggestions.
+
+Optional undo: run `supabase/restore_client_names_2026_12_07.sql`. It restores exact original casing and whitespace only when the current value still matches the normalized backup, so it does not overwrite subsequent name edits or recreate deleted clients. Other fields remain unchanged. Forward normalization remains installed, so subsequent saves will uppercase names again. Keep the backup until you are satisfied; it contains personal data and must not be made public.
+
+Tested with an isolated PostgreSQL engine: backup before update, preservation of all non-name columns, no statement changes, idempotent migration, nullable names, direct writes/imports, policy copies, future edits, undo and protected newer name edits. UI search uses the same tested case-insensitive helper. Manual smoke test: create `Test Abc Sdn Bhd`, verify `TEST ABC SDN BHD`, then search for `test abc` in Clients and Records.

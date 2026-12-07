@@ -442,8 +442,9 @@ export function PolicyEditForm({
         <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
           <Field label="Client Name" required>
             <input
-              className={fieldClass}
-              defaultValue={client?.client_name ?? ""}
+              className={fieldClass + " uppercase"}
+              autoCapitalize="characters"
+              defaultValue={client?.client_name?.toUpperCase() ?? ""}
               name="client_name"
               required
             />

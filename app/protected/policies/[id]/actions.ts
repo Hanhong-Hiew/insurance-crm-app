@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { renewalDates } from "@/lib/renewal-dates";
+import { normalizeClientName } from "@/lib/client-names";
 
 export type DeletePolicyState = {
   error?: string;
@@ -247,7 +248,7 @@ export async function startRenewal(formData: FormData) {
       quotation_status: "draft",
       policy_status: null,
       renewal_status: "quoting",
-      insured_name_snapshot: previousTerm.insured_name_snapshot,
+      insured_name_snapshot: previousTerm.insured_name_snapshot == null ? null : normalizeClientName(previousTerm.insured_name_snapshot),
       notes: previousTerm.notes,
     })
     .select("id")
