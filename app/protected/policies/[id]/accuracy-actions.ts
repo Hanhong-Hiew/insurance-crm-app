@@ -32,9 +32,10 @@ export async function saveEndorsement(_previous: EndorsementState, data: FormDat
     if (authError || !user?.claims) throw new Error("You must be logged in.");
     const { error } = await supabase.rpc("kover_save_endorsement", {
       p_term_id: termId, p_endorsement_id: text("endorsement_id") || null,
-      p_values: {
+      p_values: text("status_only") === "true" ? { settlement_status: text("settlement_status") } : {
         endorsement_number: text("endorsement_number") || null,
         issue_date: accuracyDate(text("issue_date")), effective_date: accuracyDate(text("effective_date")),
+        extension_end_date: accuracyDate(text("extension_end_date")),
         description: text("description"), premium_change: signedMoney("premium_change",true),
         service_tax_change: signedMoney("service_tax_change"), net_amount: signedMoney("net_amount"),
         settlement_status: text("settlement_status") || "pending",

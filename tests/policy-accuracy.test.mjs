@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import vm from "node:vm";
 import {runCommissionAdjustmentTests} from "./commission-adjustments.test.mjs";
+import {runEndorsementExtensionTests} from "./endorsement-extensions.test.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(import.meta.url);
@@ -190,6 +191,7 @@ assert.equal((await db.query("select * from kover_policy_duplicate_warnings(null
 assert.equal((await db.query("select * from kover_motor_transfer_candidates('DEF456',null)")).rows.length,1);
 console.log("PASS: normalized plate overlap, snapshot-only plates, self-exclusion, cross policy/cover-note duplicates and transfer lookup");
 await runCommissionAdjustmentTests(db,root,id);
+await runEndorsementExtensionTests(db,root);
 await db.exec("select set_config('request.jwt.claim.sub','',false)");
 await assert.rejects(save({gross_premium:3000},"update"),/logged in/);
 console.log("PASS: financial mutations reject signed-out requests");
