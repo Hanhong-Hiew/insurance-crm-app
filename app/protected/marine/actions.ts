@@ -59,7 +59,8 @@ function integerValue(formData: FormData, key: string) {
 function parseDateText(value: string) {
   const raw = value.trim();
   if (!raw) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return parseDateText(`${iso[3]}/${iso[2]}/${iso[1]}`);
 
   const match = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/);
   if (!match) return "";
@@ -516,100 +517,40 @@ export async function deleteMarineDeclaration(
   }, "Declaration could not be deleted.");
 }
 
+async function setMarineStatus(formData: FormData, kind: "payment" | "commission") {
+  const supabase = await requireSupabase();
+  const billingId = textValue(formData, "billing_id");
+  const status = textValue(formData, kind === "payment" ? "payment_status" : "commission_status");
+  const paidDate = optionalDate(formData, kind === "payment" ? "paid_date" : "commission_paid_date");
+  if (!billingId) throw new Error("Billing row is required.");
+  if (!(kind === "payment" ? ["unpaid", "partial", "paid"] : ["unpaid", "paid"]).includes(status)) {
+    throw new Error("Payment status is invalid.");
+  }
+  if (status === "paid" && !paidDate) throw new Error("Paid date is required.");
+  const { data, error } = await supabase.rpc("kover_set_marine_billing_status", {
+    p_billing_id: billingId, p_kind: kind, p_status: status, p_paid_date: paidDate,
+  });
+  if (error) {
+    if (error.code === "PGRST202") throw new Error("Marine payment update is not installed. Run marine_payment_status_2026_12_14.sql in Supabase first.");
+    throw error;
+  }
+  const statusKey = kind === "payment" ? "payment_status" : "commission_status";
+  if (!data || data.id !== billingId || data[statusKey] !== status) {
+    throw new Error("Payment status was not saved. Reload the monthly bill and try again.");
+  }
+  return kind === "payment" ? "Marine billing payment status saved." : "Marine commission status saved.";
+}
+
 export async function setMarineBillingPaymentStatus(
   _previousState: MarineActionState,
   formData: FormData,
 ): Promise<MarineActionState> {
-  return finishMarineAction(async () => {
-    const supabase = await requireSupabase();
-    const billingId = textValue(formData, "billing_id");
-    const paymentStatus = textValue(formData, "payment_status");
-    const paidDate = optionalDate(formData, "paid_date");
-    if (!billingId) throw new Error("Billing row is required.");
-    if (!["unpaid", "partial", "paid"].includes(paymentStatus)) {
-      throw new Error("Payment status is invalid.");
-    }
-    if (paymentStatus === "paid" && !paidDate) {
-      throw new Error("Paid date is required when marking a bill paid.");
-    }
-
-    const { error } = await supabase
-      .from("marine_monthly_billings")
-      .update({
-        paid_date: paymentStatus === "paid" ? paidDate : null,
-        payment_status: paymentStatus,
-      })
-      .eq("id", billingId);
-    if (error) throw error;
-
-    const { error: declarationError } = await supabase
-      .from("marine_declarations")
-      .update({
-        billing_status: paymentStatus === "paid" ? "paid" : "billed",
-      })
-      .eq("monthly_billing_id", billingId);
-    if (declarationError) throw declarationError;
-
-    return "Marine billing payment status updated.";
-  }, "Marine billing payment status could not be updated.");
+  return finishMarineAction(() => setMarineStatus(formData, "payment"), "Marine billing payment status could not be updated.");
 }
 
 export async function setMarineCommissionStatus(
   _previousState: MarineActionState,
   formData: FormData,
 ): Promise<MarineActionState> {
-  return finishMarineAction(async () => {
-    const supabase = await requireSupabase();
-    const billingId = textValue(formData, "billing_id");
-    const commissionStatus = textValue(formData, "commission_status");
-    const paidDate = optionalDate(formData, "commission_paid_date");
-    if (!billingId) throw new Error("Billing row is required.");
-    if (!["unpaid", "paid"].includes(commissionStatus)) {
-      throw new Error("Commission status is invalid.");
-    }
-    if (commissionStatus === "paid" && !paidDate) {
-      throw new Error("Commission paid date is required.");
-    }
-
-    if (commissionStatus === "paid") {
-      const { error } = await supabase
-        .from("marine_billing_commissions")
-        .update({
-          paid_date: paidDate,
-          status: "paid",
-          unpaid_amount: 0,
-        })
-        .eq("billing_id", billingId);
-      if (error) throw error;
-    } else {
-      const { data: rows, error: rowsError } = await supabase
-        .from("marine_billing_commissions")
-        .select("id, amount")
-        .eq("billing_id", billingId);
-      if (rowsError) throw rowsError;
-
-      for (const row of rows ?? []) {
-        const { error } = await supabase
-          .from("marine_billing_commissions")
-          .update({
-            paid_date: null,
-            status: "unpaid",
-            unpaid_amount: row.amount,
-          })
-          .eq("id", row.id);
-        if (error) throw error;
-      }
-    }
-
-    const { error: billError } = await supabase
-      .from("marine_monthly_billings")
-      .update({
-        commission_paid_date: commissionStatus === "paid" ? paidDate : null,
-        commission_status: commissionStatus,
-      })
-      .eq("id", billingId);
-    if (billError) throw billError;
-
-    return "Marine commission status updated.";
-  }, "Marine commission status could not be updated.");
+  return finishMarineAction(() => setMarineStatus(formData, "commission"), "Marine commission status could not be updated.");
 }

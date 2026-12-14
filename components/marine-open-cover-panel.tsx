@@ -2,7 +2,6 @@
 
 import {
   Anchor,
-  CalendarDays,
   FilePlus2,
   Pencil,
   ReceiptText,
@@ -17,7 +16,6 @@ import {
   useActionState,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useFormStatus } from "react-dom";
@@ -25,13 +23,12 @@ import { useFormStatus } from "react-dom";
 import {
   deleteMarineDeclaration,
   saveMarineDeclaration,
-  setMarineBillingPaymentStatus,
-  setMarineCommissionStatus,
   updateMarineDeclaration,
   type MarineActionState,
 } from "@/app/protected/marine/actions";
 import { ActionMessage } from "@/components/action-message";
 import { CurrencyInput } from "@/components/currency-input";
+import { MarineBillingStatusForm } from "@/components/marine-billing-status-form";
 
 export type MarinePolicyOption = {
   client_name: string | null;
@@ -141,62 +138,6 @@ function percent(value: number | string | null | undefined) {
   }).format(number)}%`;
 }
 
-function normalizeDateText(value: string) {
-  const raw = value.trim();
-  if (!raw) return "";
-
-  const match = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/);
-  if (!match) return raw;
-
-  const day = match[1].padStart(2, "0");
-  const month = match[2].padStart(2, "0");
-  const rawYear = match[3];
-  const year =
-    rawYear.length === 2
-      ? Number(rawYear) >= 70
-        ? `19${rawYear}`
-        : `20${rawYear}`
-      : rawYear;
-
-  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getUTCDate() !== Number(day) ||
-    date.getUTCMonth() + 1 !== Number(month) ||
-    date.getUTCFullYear() !== Number(year)
-  ) {
-    return raw;
-  }
-
-  return `${day}/${month}/${year}`;
-}
-
-function displayToIso(value: string) {
-  const normalized = normalizeDateText(value);
-  const match = normalized.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!match) return "";
-  return `${match[3]}-${match[2]}-${match[1]}`;
-}
-
-function isoToDisplay(value: string) {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return "";
-  return `${match[3]}/${match[2]}/${match[1]}`;
-}
-
-function statusClass(status: string | null | undefined, kind: "commission" | "payment") {
-  const normalized = String(status ?? "").toLowerCase();
-  if (normalized === "paid") {
-    return "border-emerald-300 bg-emerald-100 text-emerald-900";
-  }
-  if (normalized === "partial") {
-    return "border-amber-300 bg-amber-100 text-amber-900";
-  }
-  return kind === "commission"
-    ? "border-orange-300 bg-orange-100 text-orange-900"
-    : "border-red-300 bg-red-100 text-red-900";
-}
-
 function RequiredMark() {
   return <span className="text-red-500">*</span>;
 }
@@ -304,56 +245,6 @@ function MoneyEditInput({
   );
 }
 
-function DateInput({
-  defaultValue = "",
-  name,
-  required = false,
-}: {
-  defaultValue?: string;
-  name: string;
-  required?: boolean;
-}) {
-  const [value, setValue] = useState(isoToDisplay(defaultValue) || defaultValue);
-  const pickerRef = useRef<HTMLInputElement>(null);
-
-  function commit(nextValue: string) {
-    setValue(normalizeDateText(nextValue));
-  }
-
-  return (
-    <div className="flex h-10 overflow-hidden rounded-lg border border-slate-200 bg-white transition focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
-      <input
-        className="min-w-0 flex-1 bg-white px-3 text-sm text-slate-700 outline-none placeholder:text-slate-400"
-        inputMode="numeric"
-        name={name}
-        onBlur={(event) => commit(event.target.value)}
-        onChange={(event) => setValue(event.target.value)}
-        placeholder="dd/mm/yyyy"
-        required={required}
-        type="text"
-        value={value}
-      />
-      <button
-        aria-label="Open calendar"
-        className="relative flex w-10 items-center justify-center border-l border-sky-100 bg-sky-50 text-sky-700"
-        onClick={() => pickerRef.current?.showPicker?.()}
-        type="button"
-      >
-        <CalendarDays className="h-4 w-4" />
-        <input
-          aria-hidden="true"
-          className="pointer-events-none absolute h-px w-px opacity-0"
-          onChange={(event) => setValue(isoToDisplay(event.target.value))}
-          ref={pickerRef}
-          tabIndex={-1}
-          type="date"
-          value={displayToIso(value)}
-        />
-      </button>
-    </div>
-  );
-}
-
 export function MarineOpenCoverPanel({
   billings,
   commissions,
@@ -377,14 +268,6 @@ export function MarineOpenCoverPanel({
     deleteMarineDeclaration,
     {},
   );
-  const [paymentState, paymentAction] = useActionState<MarineActionState, FormData>(
-    setMarineBillingPaymentStatus,
-    {},
-  );
-  const [commissionState, commissionAction] = useActionState<
-    MarineActionState,
-    FormData
-  >(setMarineCommissionStatus, {});
   const [editingDeclarationId, setEditingDeclarationId] = useState<string | null>(
     null,
   );
@@ -626,18 +509,6 @@ export function MarineOpenCoverPanel({
             Monthly premium and monthly commission are tracked here, not on the master policy.
           </p>
         </div>
-        <div className="p-4">
-          <ActionMessage
-            message={paymentState.error || commissionState.error}
-            messageKey={`${paymentState.resultId ?? ""}-${commissionState.resultId ?? ""}`}
-            tone="error"
-          />
-          <ActionMessage
-            message={paymentState.success || commissionState.success}
-            messageKey={`${paymentState.resultId ?? ""}-${commissionState.resultId ?? ""}`}
-            tone="success"
-          />
-        </div>
         <div className="overflow-x-auto">
           <table className="crm-table min-w-[1160px]">
             <thead>
@@ -675,47 +546,10 @@ export function MarineOpenCoverPanel({
                         </p>
                       </td>
                       <td className="px-3 py-3">
-                        <form action={paymentAction} className="grid gap-2">
-                          <input name="billing_id" type="hidden" value={bill.id} />
-                          <select
-                            className={`h-9 rounded-full border px-2 text-xs font-semibold outline-none ${statusClass(
-                              bill.payment_status,
-                              "payment",
-                            )}`}
-                            defaultValue={bill.payment_status ?? "unpaid"}
-                            name="payment_status"
-                          >
-                            <option value="unpaid">Unpaid</option>
-                            <option value="partial">Partial</option>
-                            <option value="paid">Paid</option>
-                          </select>
-                          <DateInput
-                            defaultValue={bill.paid_date ?? ""}
-                            name="paid_date"
-                          />
-                          <SubmitButton label="Save" small />
-                        </form>
+                        <MarineBillingStatusForm billingId={bill.id} kind="payment" savedStatus={bill.payment_status} savedDate={bill.paid_date} />
                       </td>
                       <td className="px-3 py-3">
-                        <form action={commissionAction} className="grid gap-2">
-                          <input name="billing_id" type="hidden" value={bill.id} />
-                          <select
-                            className={`h-9 rounded-full border px-2 text-xs font-semibold outline-none ${statusClass(
-                              bill.commission_status,
-                              "commission",
-                            )}`}
-                            defaultValue={bill.commission_status ?? "unpaid"}
-                            name="commission_status"
-                          >
-                            <option value="unpaid">Unpaid</option>
-                            <option value="paid">Paid</option>
-                          </select>
-                          <DateInput
-                            defaultValue={bill.commission_paid_date ?? ""}
-                            name="commission_paid_date"
-                          />
-                          <SubmitButton label="Save" small />
-                        </form>
+                        <MarineBillingStatusForm billingId={bill.id} kind="commission" savedStatus={bill.commission_status} savedDate={bill.commission_paid_date} />
                       </td>
                       <td className="px-3 py-3">
                         <div className="grid gap-1 text-xs">
